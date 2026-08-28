@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Blur Kamera 2 Jari</title>
+
+  <!-- Import MediaPipe (AI Pendeteksi Tangan Resmi dari Google) -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+  <style>
+    body {
+      font-family: sans-serif;
+      text-align: center;
+      background-color: #121212;
+      color: white;
+      padding: 20px;
+    }
+
+    .video-container {
+      position: relative;
+      display: inline-block;
+      margin-top: 15px;
+    }
+
+    video {
+      width: 640px;
+      height: 480px;
+      border-radius: 12px;
+      background-color: #333;
+      transform: scaleX(-1); /* Efek cermin */
+      transition: filter 0.3s ease-in-out;
+    }
+
+    /* Efek Blur */
+    .efek-blur {
+      filter: blur(30px);
+    }
+
+    #status {
+      margin-top: 15px;
+      font-size: 1.2rem;
+      font-weight: bold;
+      color: #00e676;
+    }
+  </style>
+</head>
+<body>
+
+  <h2>Kamera Sensor Pose Jari (MediaPipe)</h2>
+  <p>Angkat 2 jari (✌️) menghadap kamera untuk mengeblur video.</p>
+
+  <div class="video-container">
+    <video id="webcam" autoplay playsinline muted></video>
+  </div>
+
+  <p id="status">Memuat AI Kamera...</p>
+
+  <script>
+    const videoElement = document.getElementById('webcam');
+    const statusText = document.getElementById('status');
+
+    // Load AI MediaPipe Hands
+    const hands = new Hands({
+      locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+    });
+
+    hands.setOptions({
+      maxNumHands: 1,
+      modelComplexity: 1,
+      minDetectionConfidence: 0.5,
+      minTrackingConfidence: 0.5
+    });
+
+    hands.onResults(onResults);
+
+    // Logika Mendeteksi 2 Jari (Telunjuk & Jari Tengah Terangkat)
+    function onResults(results) {
+      statusText.innerText = "Sistem Siap! Tunjukkan 2 Jari (✌️)";
+
+      if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+        const landmarks = results.multiHandLandmarks[0];
+
+        // Titik koordinat Ujung Jari & Sendi Jari
+        const indexTip = landmarks[8];   // Ujung Jari Telunjuk
+        const indexPip = landmarks[6];   // Sendi Jari Telunjuk
+        const middleTip = landmarks[12]; // Ujung Jari Tengah
+        const middlePip = landmarks[10]; // Sendi Jari Tengah
+        const ringTip = landmarks[16];   // Ujung Jari Manis
+        const pinkyTip = landmarks[20];  // Ujung Jari Kelingking
+        const wrist = landmarks[0];      // Pergelangan Tangan
+
+        // Cek apakah Telunjuk & Jari Tengah Lurus Ke Atas
+        const isIndexUp = indexTip.y < indexPip.y;
+        const isMiddleUp = middleTip.y < middlePip.y;
+        
+        // Cek apakah Jari Manis & Kelingking Ditekuk Ke Bawah
+        const isRingDown = ringTip.y > indexPip.y;
+        const isPinkyDown = pinkyTip.y > indexPip.y;
+
+        // Jika Telunjuk & Jari Tengah Naik + Jari Lain Turun = Pose 2 Jari (Peace ✌️)
+        if (isIndexUp && isMiddleUp && isRingDown && isPinkyDown) {
+          videoElement.classList.add('efek-blur');
+          statusText.innerText = "POSE TERDETEKSI: Blur Aktif! ✌️";
+          return;
+        }
+      }
+
+      // Hilangkan blur jika tidak ada 2 jari
+      videoElement.classList.remove('efek-blur');
+    }
+
+    // Jalankan Kamera
+    const camera = new Camera(videoElement, {
+      onFrame: async () => {
+        await hands.send({ image: videoElement });
+      },
+      width: 640,
+      height: 480
+    });
+
+    camera.start().then(() => {
+      statusText.innerText = "Kamera Aktif. Menghubungkan ke AI...";
+    });
+  </script>
+
+</body>
+</html>
